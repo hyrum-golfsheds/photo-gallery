@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<title>Photo Gallery</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #0a0a0a;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    overflow: hidden;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  img { -webkit-user-drag: none; }
+
+  /* ── Landing Page ── */
+  #landing {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 12px;
+    padding: 12px;
+    width: 100%; height: 100%;
+  }
+  #landing.hidden { display: none; }
+  .category-card {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    cursor: pointer;
+    background: #1a1a1a;
+    transition: transform 0.15s ease;
+  }
+  .category-card:active { transform: scale(0.97); }
+  .category-card > img.bg-img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .category-card .overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.1) 50%);
+    display: flex;
+    align-items: flex-end;
+    padding: 24px;
+  }
+  .category-logo {
+    width: auto;
+    max-width: 90%;
+    max-height: 55px;
+    object-fit: contain;
+  }
+
+  /* Visually balance the XLE logo */
+  .category-logo.xle { transform: scale(0.80); transform-origin: left bottom; }
+  #galleryTitle img.xle { transform: scale(0.80); transform-origin: center center; }
+  #ssLabel img.xle { transform: scale(0.80); transform-origin: left bottom; }
+
+  /* ── Gallery View ── */
+  #gallery {
+    display: none;
+    width: 100%; height: 100%;
+    position: relative;
+    background: #000;
+  }
+  #gallery.active { display: flex; flex-direction: column; }
+
+  .gallery-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    background: rgba(0,0,0,0.75);
+    z-index: 10;
+    position: absolute;
+    top: 0; left: 0; right: 0;
+  }
+  .back-btn {
+    background: rgba(255,255,255,0.15);
+    border: none;
+    color: #fff;
+    font-size: 18px;
+    padding: 12px 24px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .back-btn:active { background: rgba(255,255,255,0.3); }
+  .gallery-title { display: flex; align-items: center; justify-content: center; }
+  .gallery-title img { height: 55px; width: auto; object-fit: contain; }
+  .photo-counter { font-size: 16px; opacity: 0.7; min-width: 80px; text-align: right; }
+
+  /* Backdrop: images are pre-blurred and darkened, so no CSS filter is needed */
+  .blur-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .gallery-container { flex: 1; position: relative; overflow: hidden; }
+  .gallery-slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1;
+  }
+  .gallery-slide img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+  .nav-arrow {
+    position: absolute;
+    top: 50%;
+    margin-top: -32px;
+    background: rgba(255,255,255,0.12);
+    border: none;
+    color: #fff;
+    font-size: 36px;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    cursor: pointer;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .nav-arrow:active { background: rgba(255,255,255,0.3); }
+  .nav-arrow.left { left: 16px; }
+  .nav-arrow.right { right: 16px; }
+
+  .thumb-strip {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    overflow-x: auto;
+    background: #111;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    z-index: 10;
+  }
+  .thumb-strip::-webkit-scrollbar { display: none; }
+  .thumb-item {
+    flex-shrink: 0;
+    width: 72px;
+    height: 72px;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    border: 3px solid transparent;
+    opacity: 0.5;
+    background: #222;
+  }
+  .thumb-item.active { border-color: #fff; opacity: 1; }
+  .thumb-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* ── Screensaver ── */
+  #screensaver {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #000;
+    z-index: 100;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  #screensaver.active { display: block; }
+  #ssStage { position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s ease-out; }
+  #ssStage.show { opacity: 1; }
+  #ssImage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    z-index: 1;
+  }
+  #ssLabel {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 35%;
+    background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0) 100%);
+    padding: 32px 40px;
+    z-index: 2;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-start;
+    pointer-events: none;
+  }
+  /* EDIT SLIDESHOW LOGO SIZE HERE */
+  #ssLabel img { height: 65px; width: auto; object-fit: contain; }
+</style>
+</head>
+<body>
+
+<div id="landing"></div>
+
+<div id="gallery">
+  <div class="gallery-header">
+    <button class="back-btn" onclick="closeGallery()">&#8592; Back</button>
+    <div class="gallery-title" id="galleryTitle"></div>
+    <div class="photo-counter" id="photoCounter"></div>
+  </div>
+  <div class="gallery-container" id="galleryContainer">
+    <img id="galleryBlur" class="blur-bg" alt="">
+    <div class="gallery-slide">
+      <img id="mainImage" alt="">
+    </div>
+    <button class="nav-arrow left" onclick="navigate(-1)">&#8249;</button>
+    <button class="nav-arrow right" onclick="navigate(1)">&#8250;</button>
+  </div>
+  <div class="thumb-strip" id="thumbStrip"></div>
+</div>
+
+<div id="screensaver" onclick="exitScreensaver()">
+  <div id="ssStage">
+    <img id="ssBlur" class="blur-bg" alt="">
+    <img id="ssImage" alt="">
+    <div id="ssLabel"></div>
+  </div>
+</div>
+
+<!-- The photo list lives in photos.js (generated by tools/build.py) -->
+<script src="photos.js"></script>
+<script>
+// ==========================================
+//           SETTINGS
+// ==========================================
+const IDLE_TIMEOUT = 5 * 60 * 1000;   // screensaver starts after 5 minutes idle
+const SLIDE_INTERVAL = 8000;          // screensaver photo change, in ms
+
+// ==========================================
+//           DATA
+// ==========================================
+const editions = window.GALLERY.editions;
+const bySlug = {};
+editions.forEach(e => { bySlug[e.slug] = e; });
+
+const full  = (e, id) => `img/${e.slug}/${id}.jpg`;
+const thumb = (e, id) => `img/${e.slug}/${id}-t.jpg`;
+const blur  = (e, id) => `img/${e.slug}/${id}-b.jpg`;
+const logoTag = e => `<img src="${encodeURI(e.logo)}" alt="${e.name}" class="${e.slug}">`;
+
+// Load an image fully (download + decode) before showing it, so swaps never flash.
+const loading = {};
+function loadImage(src) {
+  if (!loading[src]) {
+    loading[src] = new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(resolve);
+      img.onerror = () => { delete loading[src]; resolve(); };
+      img.src = src;
+    });
+  }
+  return loading[src];
+}
+
+// ==========================================
+//           LANDING
+// ==========================================
+const landing = document.getElementById('landing');
+editions.forEach(e => {
+  const card = document.createElement('div');
+  card.className = 'category-card';
+  card.onclick = () => openGallery(e.slug);
+  card.innerHTML =
+    `<img class="bg-img" src="img/${e.slug}/cover.jpg" alt="${e.name}" decoding="async">` +
+    `<div class="overlay"><img class="category-logo ${e.slug}" src="${encodeURI(e.logo)}" alt="${e.name} Edition"></div>`;
+  landing.appendChild(card);
+});
+
+// ==========================================
+//           GALLERY
+// ==========================================
+let current = null;
+let currentIndex = 0;
+let showToken = 0;
+
+const mainImage = document.getElementById('mainImage');
+const galleryBlur = document.getElementById('galleryBlur');
+
+function openGallery(slug) {
+  current = bySlug[slug];
+  document.getElementById('galleryTitle').innerHTML = logoTag(current);
+  buildThumbs();
+  landing.classList.add('hidden');
+  document.getElementById('gallery').classList.add('active');
+  showImage(0, true);
+}
+
+function closeGallery() {
+  document.getElementById('gallery').classList.remove('active');
+  landing.classList.remove('hidden');
+  current = null;
+}
+
+function showImage(index, immediate) {
+  const ids = current.photos;
+  if (index < 0 || index >= ids.length) return;
+  currentIndex = index;
+  const e = current, id = ids[index];
+  const token = ++showToken;
+
+  document.getElementById('photoCounter').textContent = (index + 1) + ' / ' + ids.length;
+  const thumbs = document.getElementById('thumbStrip').children;
+  for (let i = 0; i < thumbs.length; i++) thumbs[i].classList.toggle('active', i === index);
+  const active = thumbs[index];
+  if (active) active.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+
+  // The tiny backdrop shows at once; the main photo swaps in when it is ready.
+  galleryBlur.src = blur(e, id);
+  if (immediate) mainImage.removeAttribute('src');
+  loadImage(full(e, id)).then(() => {
+    if (token !== showToken || current !== e) return;
+    mainImage.src = full(e, id);
+    // Get the neighbours ready so the next swipe is instant.
+    [1, -1].forEach(d => {
+      const n = (index + d + ids.length) % ids.length;
+      loadImage(full(e, ids[n]));
+      loadImage(blur(e, ids[n]));
+    });
+  });
+}
+
+function navigate(dir) {
+  const n = current.photos.length;
+  showImage((currentIndex + dir + n) % n);
+}
+
+function buildThumbs() {
+  const strip = document.getElementById('thumbStrip');
+  strip.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  current.photos.forEach((id, i) => {
+    const div = document.createElement('div');
+    div.className = 'thumb-item';
+    div.onclick = () => showImage(i);
+    const img = document.createElement('img');
+    img.src = thumb(current, id);
+    img.alt = '';
+    img.decoding = 'async';
+    div.appendChild(img);
+    frag.appendChild(div);
+  });
+  strip.appendChild(frag);
+  strip.scrollLeft = 0;
+}
+
+// Touch swipe
+let touchStartX = 0, touchStartY = 0, isSwiping = false;
+const container = document.getElementById('galleryContainer');
+container.addEventListener('touchstart', ev => {
+  touchStartX = ev.touches[0].clientX;
+  touchStartY = ev.touches[0].clientY;
+  isSwiping = true;
+}, { passive: true });
+container.addEventListener('touchend', ev => {
+  if (!isSwiping || !current) return;
+  isSwiping = false;
+  const dx = ev.changedTouches[0].clientX - touchStartX;
+  const dy = ev.changedTouches[0].clientY - touchStartY;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) navigate(dx < 0 ? 1 : -1);
+}, { passive: true });
+
+document.addEventListener('keydown', ev => {
+  if (!current) return;
+  if (ev.key === 'ArrowLeft') navigate(-1);
+  if (ev.key === 'ArrowRight') navigate(1);
+  if (ev.key === 'Escape') closeGallery();
+});
+
+// ==========================================
+//           SCREENSAVER
+// ==========================================
+const allPhotos = [];
+editions.forEach(e => e.photos.forEach(id => allPhotos.push({ e, id })));
+
+let idleTimer, ssTimer, ssActive = false, ssNext = null, ssLast = -1;
+const ssStage = document.getElementById('ssStage');
+
+function pickRandom() {
+  let i;
+  do { i = Math.floor(Math.random() * allPhotos.length); } while (allPhotos.length > 1 && i === ssLast);
+  ssLast = i;
+  const p = allPhotos[i];
+  return Promise.all([loadImage(full(p.e, p.id)), loadImage(blur(p.e, p.id))]).then(() => p);
+}
+
+function resetIdleTimer() {
+  clearTimeout(idleTimer);
+  if (ssActive) return;
+  idleTimer = setTimeout(startScreensaver, IDLE_TIMEOUT);
+}
+['mousemove', 'touchstart', 'keydown', 'click', 'scroll'].forEach(evt =>
+  document.addEventListener(evt, resetIdleTimer, { passive: true, capture: true })
+);
+
+function startScreensaver() {
+  ssActive = true;
+  document.getElementById('screensaver').classList.add('active');
+  ssNext = pickRandom();
+  nextSlide();
+}
+
+function nextSlide() {
+  if (!ssActive) return;
+  ssNext.then(p => {
+    if (!ssActive) return;
+    ssStage.classList.remove('show');
+    setTimeout(() => {
+      if (!ssActive) return;
+      document.getElementById('ssImage').src = full(p.e, p.id);
+      document.getElementById('ssBlur').src = blur(p.e, p.id);
+      document.getElementById('ssLabel').innerHTML = logoTag(p.e);
+      ssStage.classList.add('show');
+      ssNext = pickRandom();              // fetch the following photo now
+      ssTimer = setTimeout(nextSlide, SLIDE_INTERVAL);
+    }, ssStage.classList.contains('show') ? 600 : 0);
+  });
+}
+
+function exitScreensaver() {
+  ssActive = false;
+  clearTimeout(ssTimer);
+  ssStage.classList.remove('show');
+  document.getElementById('screensaver').classList.remove('active');
+  closeGallery();
+  resetIdleTimer();
+}
+
+resetIdleTimer();
+
+// ==========================================
+//           OFFLINE CACHE
+// ==========================================
+// After the first visit every photo is kept on the kiosk, so later loads
+// come straight from its disk instead of the internet.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      const send = sw => sw && sw.postMessage({
+        type: 'precache',
+        version: window.GALLERY.version,
+        urls: [].concat(...editions.map(e => [`img/${e.slug}/cover.jpg`, encodeURI(e.logo)]
+          .concat(...e.photos.map(id => [full(e, id), thumb(e, id), blur(e, id)]))))
+      });
+      navigator.serviceWorker.ready.then(r => send(r.active));
+    }).catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
