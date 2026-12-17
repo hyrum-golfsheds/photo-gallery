@@ -43,8 +43,6 @@ def process(job):
     src, outdir, pid, is_cover = job
     paths = [os.path.join(outdir, 'cover.jpg')] if is_cover else [
         os.path.join(outdir, pid + s) for s in ('.jpg', '-t.jpg', '-b.jpg')]
-    if all(os.path.exists(p) and os.path.getmtime(p) >= os.path.getmtime(src) for p in paths):
-        return
     im = open_img(src)
     if is_cover:
         save(fit(im, COVER), paths[0], 78)
@@ -62,12 +60,9 @@ def main(src, site):
         outdir = os.path.join(site, 'img', s)
         os.makedirs(outdir, exist_ok=True)
         jobs.append((os.path.join(src, e['folder'], e['cover']), outdir, None, True))
-        ids, seen = [], set()
-        for f in e['photos']:
-            pid = slug(os.path.splitext(f)[0])
-            while pid in seen:
-                pid += '-2'
-            seen.add(pid)
+        ids = []
+        for n, f in enumerate(e['photos'], 1):
+            pid = '%s-%02d' % (s, n)   # e.g. captain-01, in gallery order
             ids.append(pid)
             jobs.append((os.path.join(src, e['folder'], f), outdir, pid, False))
         editions.append({'name': e['name'], 'slug': s, 'logo': e['logo'], 'photos': ids})

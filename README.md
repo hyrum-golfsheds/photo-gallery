@@ -12,5 +12,5 @@ Kiosk display for the showroom: four edition cards (Captain, Platinum, Platinum 
 ## Adding photos
 1. Put the full-size original in its edition folder of the originals (kept outside this repo).
 2. Add its file name to that edition's `photos` list in `tools/manifest.json` (the list order is the gallery order; `cover` is the landing card photo).
-3. Run `python3 tools/build.py <originals folder>` (needs Python 3 and Pillow). It writes the resized images to `img/` and updates `photos.js`.
+3. Run `python3 tools/build.py <originals folder>` (needs Python 3 and Pillow). It writes the resized images to `img/` (named by edition and gallery position, e.g. `captain-01.jpg`) and updates `photos.js`.
 4. Commit and push. The kiosk picks up the new photos on its next reload.
